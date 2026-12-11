@@ -76,13 +76,16 @@ class SnapForm : Form
         bar.AutoSize = true;
         bar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         bar.Padding = new Padding(4);
-        // Buttons sit at the right end. RightToLeft lays the first one added rightmost, so Copy
-        // goes in first to read "Save  Copy" left to right; TabIndex keeps Save first for focus.
+        // Buttons sit at the right end. RightToLeft lays the first one added rightmost, so they go
+        // in backwards to read "Save  Copy  Cancel" left to right; TabIndex keeps Save first for focus.
         bar.FlowDirection = FlowDirection.RightToLeft;
         Button save = MakeButton("Save (Ctrl+S)", Save);
         Button copy = MakeButton("Copy (Ctrl+C)", Copy);
+        Button cancel = MakeButton("Cancel (Esc)", Close);   // exit, writing no file and leaving the clipboard alone
         save.TabIndex = 0;
         copy.TabIndex = 1;
+        cancel.TabIndex = 2;
+        bar.Controls.Add(cancel);
         bar.Controls.Add(copy);
         bar.Controls.Add(save);
 

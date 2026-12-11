@@ -24,8 +24,7 @@ with Windows. No SDK, no NuGet, no installer.
   and when they differ (or the exe is missing) runs `build.cmd` through
   `MSYS_NO_PATHCONV=1 cmd.exe /d /c '.\build.cmd'`, checks the exe was rewritten, then records the
   hash. It refuses (`!!`, exit 1) while `winsnap.exe` is running. On success it writes
-  `winsnap.cs` and `build.cmd` into `.deployed`, the stamp claude3's deploy warning reads (that
-  warning needs a git repo, which this folder doesn't have yet). `.gitattributes` keeps both
+  `winsnap.cs` and `build.cmd` into `.deployed`, the stamp claude3's deploy warning reads. `.gitattributes` keeps both
   scripts LF.
 
 ## Flow
@@ -37,9 +36,9 @@ with Windows. No SDK, no NuGet, no installer.
    window exists, so winsnap is never in the shot (claude2/3 had to minimize their own window
    first; here there is nothing to hide).
 3. Window (`SnapForm`): maximized, the shot in a `PictureBox` with `SizeMode = Zoom`, a
-   `FlowLayoutPanel` across the top holding the Save and Copy buttons at its right end
-   (`FlowDirection.RightToLeft`, so Copy is added first; `TabIndex` keeps Save first in tab
-   order, so it has the initial focus). The title reads
+   `FlowLayoutPanel` across the top holding the Save, Copy and Cancel buttons at its right end
+   (`FlowDirection.RightToLeft`, so they are added in reverse; `TabIndex` keeps Save first in
+   tab order, so it has the initial focus). The title reads
    `winsnap - <hint> - W x H`, the hint being "drag to crop", or "drag to crop, click to undo a
    crop" once there is a crop to undo. Keys go through `ProcessCmdKey`, so they work whichever
    control has focus.
@@ -64,7 +63,7 @@ with Windows. No SDK, no NuGet, no installer.
    then exit. JPEG at quality 95. Cancel goes back to the window. A failed save or copy shows a
    message box and stays open.
 6. Copy (Ctrl+C): `Clipboard.SetImage(top)`, then exit.
-7. Esc: exit without saving.
+7. Esc or the Cancel button: exit, writing no file and leaving the clipboard alone.
 
 ## Mouse to image pixels (claude3's `cropRect`)
 
@@ -115,7 +114,7 @@ There is no test suite in the repo. To drive the app without touching whatever w
 keyboard: post `WM_LBUTTONDOWN`/`WM_MOUSEMOVE`/`WM_LBUTTONUP` to the `PictureBox` (the largest
 child window), `BM_CLICK` to the buttons, `WM_KEYDOWN` Esc to the form, and work the Save dialog
 through UI Automation (file name edit has AutomationId `1001`, Save is `1`, Cancel `2`). UIA
-lists the buttons as Panes named `Save (Ctrl+S)` and `Copy (Ctrl+C)`; the dialog is a `#32770`
+lists the buttons as Panes named `Save (Ctrl+S)`, `Copy (Ctrl+C)` and `Cancel (Esc)`; the dialog is a `#32770`
 in winsnap's process, and its folder is the element named `Address: <path>`. Test a change with
 a build in a temp folder (call `csc.exe` with its own `/out:`) so the pinned exe stays the
 deployed one. Read the
