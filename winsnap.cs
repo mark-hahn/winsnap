@@ -7,19 +7,27 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
+using System.Windows.Shell;   // WPF's, for the jump list
 
 static class Program
 {
+    const string DelayArg = "/delay";
+    const int DelaySeconds = 3;
+
     [DllImport("user32.dll")]
     static extern bool SetProcessDPIAware();
 
-    [STAThread]   // the clipboard needs it
-    static void Main()
+    [STAThread]   // the clipboard and the jump list need it
+    static void Main(string[] args)
     {
         // First, before anything reads a screen size: otherwise at 150% scaling Windows reports
         // scaled sizes and the shot covers only the top-left two thirds of the desktop.
         SetProcessDPIAware();
+
+        bool delayed = args.Length > 0 && args[0] == DelayArg;
+        if (delayed) Thread.Sleep(DelaySeconds * 1000);
 
         // Taken before any winsnap window exists, so winsnap is never in the shot. The virtual
         // screen can start at negative coordinates (a monitor left of or above the main one).
@@ -30,7 +38,27 @@ static class Program
 
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new SnapForm(shot));
+        Application.Run(new SnapForm(shot, delayed));
+
+        // Last, with the window gone: loading WPF takes a moment, which must not hold up the shot.
+        SetJumpList();
+    }
+
+    // The delayed start, on the right-click menu of the taskbar icon. Windows keeps the list
+    // after winsnap exits; setting it every time costs little and follows the exe if it moves.
+    static void SetJumpList()
+    {
+        try
+        {
+            JumpTask t = new JumpTask();   // runs this exe, as no ApplicationPath is given
+            t.Title = "Snapshot in " + DelaySeconds + " seconds";
+            t.Arguments = DelayArg;
+            t.IconResourceIndex = -1;      // no icon
+            JumpList list = new JumpList();
+            list.JumpItems.Add(t);
+            list.Apply();
+        }
+        catch (Exception) { }   // only the menu entry is lost, and the next run tries again
     }
 }
 
@@ -44,12 +72,14 @@ class SnapForm : Form
     readonly Pen selDark = new Pen(Color.Black, 2);
     readonly Pen selLight = new Pen(Color.White, 2);
 
+    readonly bool delayed;
     bool pressed, dragging;
     Point start;              // where the left button went down, box coordinates
     Rectangle sel;            // selection outline, box coordinates; Empty when there is none
 
-    public SnapForm(Bitmap shot)
+    public SnapForm(Bitmap shot, bool delayed)
     {
+        this.delayed = delayed;
         stack.Add(shot);
 
         Font = SystemFonts.MessageBoxFont;
@@ -93,6 +123,29 @@ class SnapForm : Form
         Controls.Add(box);
         Controls.Add(bar);
         UpdateTitle();
+    }
+
+    [DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+
+    const byte VK_MENU = 0x12;   // Alt
+    const uint KEYEVENTF_KEYUP = 2;
+
+    // During the delay the user was busy in another window, so Windows won't let this one take the
+    // foreground and would open it behind. Topmost and back puts it in front; Alt held down lifts
+    // the foreground lock, so it gets the keyboard too.
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (!delayed) return;
+        TopMost = true;
+        TopMost = false;
+        keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
+        SetForegroundWindow(Handle);
+        keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
     }
 
     static Button MakeButton(string text, Action onClick)

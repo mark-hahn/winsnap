@@ -15,8 +15,8 @@ with Windows. No SDK, no NuGet, no installer.
 ## Layout
 
 - `winsnap.cs`: the whole app, one file.
-- `build.cmd`: one line,
-  `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /out:winsnap.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll winsnap.cs`
+- `build.cmd`: one line, the `csc.exe` call. The WPF references (`/lib:...\WPF`) are only for the
+  jump list.
 - `winsnap.exe`: the build output, built in place. The taskbar pin points at it
   (right-click, Show more options, Pin to taskbar).
 - `run`, `deploy`: claude3's Run button runs `./run` (Git Bash, the tab's host is win), which
@@ -30,7 +30,10 @@ with Windows. No SDK, no NuGet, no installer.
 ## Flow
 
 1. `Main` (`[STAThread]`): `SetProcessDPIAware()` (user32, P/Invoke) first, then capture, then
-   show the form.
+   show the form. With `/delay` it sleeps 3 seconds before the capture, showing nothing. That
+   argument comes from the jump list (right-click on the taskbar icon), which `SetJumpList`
+   writes after the window closes, through WPF's `JumpList`. So the entry first appears after
+   one run of a new build.
 2. Capture: `SystemInformation.VirtualScreen` gives the desktop's bounds. Make a `Bitmap` that size,
    then `Graphics.CopyFromScreen(vs.Location, Point.Empty, vs.Size)`. This runs before any winsnap
    window exists, so winsnap is never in the shot (claude2/3 had to minimize their own window
@@ -99,6 +102,10 @@ its edge. On screen the selection is drawn at `left + rect.x * scale`, `top + re
   the picture is still there after winsnap exits (tested).
 - `MouseEventArgs.Button` on a move comes from the live key state, not the message, so the drag
   tracks its own `pressed` flag instead.
+- After the delay the user has been in another window, so Windows denies winsnap the foreground
+  and would open it behind: `OnShown` forces it to the front.
+- A pinned app that isn't running gets only a tooltip on hover; thumbnail buttons need a live
+  window. The jump list is the one place for extra ways to start it.
 - The shot is `Format24bppRgb`: no alpha channel, so PNGs come out smaller.
 - The rebuild fails while `winsnap.exe` is running (the file is locked). The pin points at the
   path, so a rebuild in place keeps it.
